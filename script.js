@@ -1,0 +1,63 @@
+(function(){
+var $=function(s){return document.querySelector(s)},S=[].slice.call(document.querySelectorAll('.s')),cur=0,counted=false;
+function go(i){S[Math.max(0,Math.min(S.length-1,i))].scrollIntoView({behavior:'smooth'})}
+document.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(+b.dataset.go)}});
+$('#pv').onclick=function(){go(cur-1)};$('#nx').onclick=function(){go(cur+1)};
+addEventListener('keydown',function(e){var k=e.key;if(document.getElementById('mb').classList.contains('on'))return;
+if(k=='ArrowRight'||k=='ArrowDown'||k=='PageDown'){e.preventDefault();go(cur+1)}
+else if(k=='ArrowLeft'||k=='ArrowUp'||k=='PageUp'){e.preventDefault();go(cur-1)}
+else if(k=='Home')go(0);else if(k=='End')go(S.length-1)});
+// clock
+var M=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function clk(){var d=new Date(),h=d.getHours();$('#tm').textContent=(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+(h<12?'am':'pm');$('#dt').textContent=d.getDate()+' '+M[d.getMonth()]+', '+d.getFullYear()}
+clk();setInterval(clk,1000);
+// count-up
+function count(){if(counted)return;counted=true;var t0=performance.now();
+var els=[].slice.call(document.querySelectorAll('[data-to]'));
+(function f(t){var p=Math.min((t-t0)/1500,1),e=1-Math.pow(1-p,3);
+els.forEach(function(el){var v=(+el.dataset.to*e).toFixed(+el.dataset.dec||0);el.textContent=(el.dataset.pre||'')+v+(el.dataset.suf||'')});
+if(p<1)requestAnimationFrame(f)})(t0)}
+// three.js scene
+var cv=$('#gl'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true}),Sc=new THREE.Scene(),C=new THREE.PerspectiveCamera(50,1,.1,100);
+var G=new THREE.Group(),W=new THREE.Group();Sc.add(G);G.add(W);
+var core=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2,2),new THREE.MeshBasicMaterial({color:0x3f86f0,wireframe:true,transparent:true,opacity:.35}));
+var inner=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,1),new THREE.MeshBasicMaterial({color:0x8be07a,wireframe:true,transparent:true,opacity:.6}));
+W.add(core,inner);
+var N=180,P=[],i,j;
+for(i=0;i<N;i++){var th=Math.random()*6.2832,ph=Math.acos(2*Math.random()-1),r=3.2+Math.random()*1.7;P.push(new THREE.Vector3(r*Math.sin(ph)*Math.cos(th),r*Math.sin(ph)*Math.sin(th),r*Math.cos(ph)))}
+var tc=document.createElement('canvas');tc.width=tc.height=64;var x=tc.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);
+gr.addColorStop(0,'#fff');gr.addColorStop(.3,'rgba(255,255,255,.6)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+W.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(P),new THREE.PointsMaterial({size:.3,map:new THREE.CanvasTexture(tc),color:0x6fd35a,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
+var L=[];for(i=0;i<N;i++)for(j=i+1;j<N;j++)if(P[i].distanceTo(P[j])<1.8)L.push(P[i],P[j]);
+W.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(L),new THREE.LineBasicMaterial({color:0x3f86f0,transparent:true,opacity:.4})));
+var rm=new THREE.MeshBasicMaterial({color:0x6fd35a,transparent:true,opacity:.5}),r1=new THREE.Mesh(new THREE.TorusGeometry(3,.012,8,240),rm),r2=new THREE.Mesh(new THREE.TorusGeometry(5.4,.012,8,240),rm);
+r1.rotation.x=1.2;r2.rotation.set(.5,.6,0);W.add(r1,r2);
+var TX=[[3.8,0,1,0x3f86f0],[0,0,1.2,0x6fd35a],[0,0,1.3,0x3f86f0],[0,0,1.4,0x6fd35a],[0,.2,1.1,0x3f86f0],[0,0,1.6,0x6fd35a],[0,0,1.2,0x3f86f0]],T=TX[0],tcol=new THREE.Color(T[3]),spin=0,mx=0,my=0;
+var rmo=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function setT(){var a=innerWidth<innerHeight;T=TX[cur].slice();if(a){T[0]=0;T[2]*=.8;if(cur==0)T[1]=3.2}tcol.set(TX[cur][3])}
+function rs(){var w=innerWidth,h=innerHeight;R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));R.setSize(w,h,false);C.aspect=w/h;C.position.z=w<h?15:9;C.updateProjectionMatrix();setT()}
+addEventListener('resize',rs);rs();
+addEventListener('pointermove',function(e){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+(function tick(){requestAnimationFrame(tick);
+spin*=.96;W.rotation.y+=(rmo?0:.0022)+spin;core.rotation.y-=.004;inner.rotation.x+=.006;r1.rotation.z+=.004;r2.rotation.y-=.002;
+G.rotation.x+=(my*.5-G.rotation.x)*.04;G.rotation.z+=(mx*-.25-G.rotation.z)*.04;
+G.position.x+=(T[0]-G.position.x)*.05;G.position.y+=(T[1]-G.position.y)*.05;
+var s=G.scale.x+(T[2]-G.scale.x)*.05;G.scale.setScalar(s);
+core.material.color.lerp(tcol,.04);R.render(Sc,C)})();
+// slide tracking
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;
+e.target.classList.add('in');var k=S.indexOf(e.target);
+if(k!=cur){spin=.05}cur=k;$('#n').textContent='0'+(k+1)+' / 0'+S.length;$('#bar').style.width=(k+1)/S.length*100+'%';setT();
+if(e.target.id=='s4')count()})},{rootMargin:'-45% 0px -45% 0px'});
+S.forEach(function(s){io.observe(s)});
+var B={"nneka": {"n": "Nneka Onyeali-Ikpe", "r": "Group Managing Director and Chief Executive Officer", "t": ["Dr. Nneka Onyeali-Ikpe, OON, became Managing Director and CEO of Fidelity Bank on 1 January 2021. Before that she was Executive Director for Lagos and South West, where she turned the directorate into a profitable business that contributed over 28% of the bank’s profit before tax, deposits and loans.", "She has more than 32 years in banking, including Standard Chartered Bank, Zenith Bank and Citizens International Bank, across legal, treasury, investment, retail, commercial and corporate banking. She was part of the team that turned Enterprise Bank around, which AMCON formally commended.", "In 2023 the Federal Government made her an Officer of the Order of the Niger (OON). She studied law at the University of Nigeria, Nsukka and King’s College London, has attended executive programmes at schools including Harvard, Wharton and INSEAD, and holds an honorary doctorate from the University of Nigeria, Nsukka.", "Her term ends on 31 December 2026. Stanley Amuchie becomes MD/CEO on 1 January 2027."]}, "stanley": {"n": "Stanley Amuchie", "r": "Executive Director, Chief Operations, Information and Digital Officer", "t": ["Stanley Amuchie joined the Board of Fidelity Bank as an Executive Director with over 23 years in banking and financial services. His experience covers audit, risk management, corporate governance, operations and information technology, strategy and financial control.", "He began his career at Arthur Andersen in 1995, then spent more than 18 years at Zenith Bank, where he rose to Group Chief Financial Officer in 2015 and Group Zonal Head in 2018. He later worked as Chief Technical Consultant at Mint Financial Technologies (now Mintyn Bank) and as a technical consultant to Fidelity Bank before joining its Board.", "He holds a first-class degree in Industrial Chemistry from the University of Benin and a master’s in Corporate Governance from Leeds Metropolitan University. He is a Fellow of the Institute of Chartered Accountants of Nigeria.", "He is due to become Managing Director and CEO on 1 January 2027."]}, "kevin": {"n": "Kevin Ugwuoke", "r": "Executive Director, Risk Management and Chief Risk Officer", "t": ["Kevin Ugwuoke was appointed Executive Director, Risk Management and Chief Risk Officer in July 2020. He is responsible for enterprise risk management, including credit, market, operational and IT risk.", "He joined the bank in 2015 as General Manager and Chief Risk Officer. Before that he was Chief Risk Officer at United Bank for Africa and Mainstreet Bank, and he has also worked at Citibank and Access Bank.", "He studied Civil Engineering at the University of Nigeria, Nsukka, and holds a postgraduate diploma and an MBA from Edinburgh Business School, Heriot-Watt University."]}, "kenneth": {"n": "Kenneth Opara", "r": "Executive Director, Lagos and South West", "t": ["Dr. Ken Opara, FCIB, is the Executive Director in charge of the Lagos and South West directorate. He is the immediate past President and Chairman of Council of the Chartered Institute of Bankers of Nigeria (CIBN), elected in April 2022 as its 22nd president.", "He has about 30 years in banking across branch and regional management, consumer, electronic, retail and SME banking. At Fidelity Bank he was Regional Bank Head for Ikeja and led its SME, electronic and consumer banking divisions before becoming an Executive Director.", "He holds a BSc in Finance, an MBA and a PhD in Credit Management, and has attended executive programmes at Stanford, Harvard, Wharton and INSEAD."]}, "pamela": {"n": "Pamela Shodipo", "r": "Executive Director", "t": ["Pamela Shodipo joined the Board of Fidelity Bank with over 25 years of cross-border banking experience in general management and business origination across corporate, commercial, consumer, retail and public sector banking.", "She worked at Zenith Bank from 1997 to 2007, then spent years at United Bank for Africa, where she became General Manager, headed the Public Sector directorate, and served as MD/CEO of UBA Benin Republic from December 2021 to November 2022. Her last role there was Group Head of Personal Banking, covering retail, digital and transaction banking.", "She holds a BSc in Psychology from the University of Lagos and an MBA from the University of Wales College of Cardiff, and has studied at Lagos Business School, Harvard Business School and the University of Oxford."]}, "abolore": {"n": "Abolore Solebo", "r": "Executive Director, Corporate Banking", "t": ["Abolore Solebo joined the Board of Fidelity Bank on 1 February 2024 with over 24 years in corporate, investment, commercial, retail and transaction banking, risk management and strategy, in Nigeria and the UK.", "He joined the bank in 2008 and held roles including Division Head for Upstream and Division Head for Energy and Power and Project Finance. He was Acting Head of the Corporate Bank Directorate from 2021 until his appointment as Executive Director. He is also an energy sector specialist who has worked on multibillion-dollar financing deals.", "He holds an MBA from London Business School, an MSc in Financial Management and Economics from Middlesex University, and a BSc in Accounting from Ogun State University."]}, "sufiyanu": {"n": "Sufiyanu Garba", "r": "Executive Director", "t": ["Sufiyanu Ibrahim Garba joined Fidelity Bank with over 30 years in financial services, in leading institutions in Nigeria and abroad. His career spans commercial and business banking, retail, public sector, corporate and investment banking, financial advisory and fundraising.", "He started at Guaranty Trust Bank in 1995, worked in the UK and Nigeria in asset management, held senior roles at Access Bank and Diamond Bank, and was Head of North Bank and Public Sector at Keystone Bank until November 2023. He then became Executive Director at Union Bank of Nigeria for business banking in the North, South-South and South-East, until January 2024.", "He has a BSc in Economics from the University of Nigeria, Nsukka and an MSc in International Banking, Investment and Securities from Henley Business School, University of Reading."]}};
+var mb=$('#mb'),last=null;
+function openP(k,el){var b=B[k],n=b.n.split(' ');$('#mi').src=el.querySelector('img').src;$('#mi').alt=b.n;$('#mn').innerHTML='<b>'+n[0]+'</b> '+n.slice(1).join(' ');$('#mr').textContent=b.r;$('#mtx').innerHTML=b.t.map(function(p){return '<p>'+p+'</p>'}).join('')+'<p class="src">Summarised from the bank\u2019s About Us page.</p>';mb.classList.add('on');document.documentElement.style.overflow='hidden';last=el;mb.querySelector('.mp').scrollTop=0;$('#mx').focus()}
+function shutP(){mb.classList.remove('on');document.documentElement.style.overflow='';if(last)last.focus()}
+document.querySelectorAll('.pc').forEach(function(c){c.addEventListener('click',function(){openP(c.dataset.k,c)});c.addEventListener('keydown',function(e){if(e.key=='Enter'){e.preventDefault();openP(c.dataset.k,c)}})});
+$('#mx').onclick=shutP;mb.onclick=function(e){if(e.target==mb)shutP()};
+addEventListener('keydown',function(e){if(e.key=='Escape'&&mb.classList.contains('on'))shutP()});
+document.querySelectorAll('.dd>button').forEach(function(b){b.onclick=function(e){e.stopPropagation();var d=b.parentNode,o=d.classList.contains('on');document.querySelectorAll('.dd').forEach(function(x){x.classList.remove('on');x.firstElementChild.setAttribute('aria-expanded','false')});if(!o){d.classList.add('on');b.setAttribute('aria-expanded','true')}}});
+document.addEventListener('click',function(){document.querySelectorAll('.dd').forEach(function(x){x.classList.remove('on')})});
+addEventListener('keydown',function(e){if(e.key=='Escape')document.querySelectorAll('.dd').forEach(function(x){x.classList.remove('on')})});
+})();
